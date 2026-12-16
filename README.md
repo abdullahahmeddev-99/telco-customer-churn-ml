@@ -6,6 +6,7 @@ This project was set as coursework. The data preparation pipeline was taught in 
 
 ## What I did
 
+- Reviewed the prepared dataset before starting on the models: its shape, column types, missing values and class balance, to confirm what the models would actually be trained on.
 - Trained and compared **nine classifiers** on the same balanced training set: Logistic Regression, Decision Tree, K-Nearest Neighbours, Gaussian Naive Bayes, Random Forest, Gradient Boosting, an RBF Support Vector Machine, and two ensembles built from the three strongest families, soft voting and stacking.
 - Wrote a single evaluation function so every model is scored the same way, on accuracy, precision, recall, F1 and ROC-AUC.
 - Scored every model once, on the held-out 20% of customers that none of them had seen.
