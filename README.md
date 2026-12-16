@@ -2,70 +2,31 @@
 
 A classification project on the IBM Telco Customer Churn dataset. Given a customer's account and service details, the model predicts whether that customer will leave the company.
 
+This project was set as coursework. The data preparation pipeline was taught in the course, and **my work was everything from the modelling onward**. This README covers that part.
+
 ## What I did
 
-This project was set as coursework. The data preparation pipeline was taught in the course; **my work was everything from the modelling onward**, and that is the part this README is about.
-
-- Trained and compared **nine classifiers** on the same balanced training set: Logistic Regression, Decision Tree, K-Nearest Neighbours, Gaussian Naive Bayes, Random Forest, Gradient Boosting, an RBF Support Vector Machine, plus a soft-voting ensemble and a stacking ensemble.
+- Trained and compared **nine classifiers** on the same balanced training set: Logistic Regression, Decision Tree, K-Nearest Neighbours, Gaussian Naive Bayes, Random Forest, Gradient Boosting, an RBF Support Vector Machine, and two ensembles built from the three strongest families, soft voting and stacking.
 - Wrote a single evaluation function so every model is scored the same way, on accuracy, precision, recall, F1 and ROC-AUC.
-- Evaluated every model on the held-out 20% that no model had seen, and read the results properly rather than stopping at the highest accuracy: three different metrics produce three different winners, and the ensembles did not beat the best single model by anything meaningful.
+- Scored every model once, on the held-out 20% of customers that none of them had seen.
+- Read the results properly instead of stopping at the top of the table. Three different metrics produce three different winners, and the ensembles did not beat the best single model by a meaningful margin.
 - Plotted and interpreted the confusion matrix and the ROC curves for the strongest models.
 
-Applying the course pipeline meant getting its order right, because it is easy to fit a step on the whole dataset and quietly leak the test set. Sections 1 to 7 below describe that preparation, with the reasoning for each step; section 8 onward is the modelling work.
+## Starting point
 
-## Dataset
+The earlier cells of the notebook prepare the data using the course pipeline. That work is not mine, and this README does not describe it.
 
-- IBM Telco Customer Churn sample dataset, 7,043 customers and 21 columns, one row per customer.
-- Public copies: [Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) and [IBM's copy on GitHub](https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv). The two files hold the same data under different names (`WA_Fn-UseC_-Telco-Customer-Churn.csv` on Kaggle, `Telco-Customer-Churn.csv` on GitHub).
-- Columns cover three groups: customer demographics (gender, senior citizen, partner, dependents), account details (tenure, contract, paperless billing, payment method, monthly charges, total charges) and subscribed services (phone, multiple lines, internet, online security, online backup, device protection, tech support, streaming TV, streaming movies).
-- Target: `Churn`. 1,869 customers left (26.5%) and 5,174 stayed (73.5%).
-- Two data problems are handled in the notebook: `TotalCharges` is stored as text, and 11 of its values are blank.
+What it hands over, and what everything below is measured on:
 
-## The problem
+- 5,634 training rows, balanced to 4,139 stayed and 4,139 churned.
+- 1,409 test rows, left at the real 26.5% churn rate, so the evaluation is against the world as it is.
+- 30 features.
 
-This is binary classification with imbalanced classes. Because 73.5% of customers stayed, a model that answers "stayed" for every customer scores 73.5% accuracy and finds no churners at all. Accuracy on its own is close to useless here, so the notebook reports precision, recall, F1 and ROC-AUC as well, and the results section explains what each one means for a retention team.
+## Why accuracy is not the headline
 
-## Approach
+73.5% of customers in this dataset stayed. A model that answers "stayed" for everyone therefore scores 73.5% accuracy while finding no churners at all, which is worse than useless to a retention team. Every model here is judged on precision, recall, F1 and ROC-AUC as well, and the results section explains what each one means in business terms.
 
-The steps below follow the order of the notebook's own sections. Sections 1 to 7 are the data preparation pipeline from the course, described here so the modelling results can be read in context. Section 8 onward is my own work.
-
-### 1. Loading and inspection
-
-The CSV is read with pandas and inspected before anything is changed: shape (7,043 rows by 21 columns), data types, summary statistics and the number of distinct values per column. The inspection shows two things worth acting on. `customerID` has 7,043 distinct values, so it identifies rows and carries no signal. `TotalCharges` is text rather than a number.
-
-### 2. Cleaning
-
-- `customerID` is dropped.
-- `Churn` is mapped to 0 (stayed) and 1 (churned): 5,174 and 1,869.
-- 22 rows are identical once `customerID` is removed. They are kept. They are different customers on the same plan with the same values, and nothing in the dataset proves they are duplicates, so deleting them would delete real customers.
-- `TotalCharges` is converted to a number. 11 values turn out to be blank, and all 11 belong to customers with `tenure = 0`, which means they are new customers who have not been billed a total yet. They are filled in later, after the split.
-- Outliers are checked with the IQR rule on `tenure`, `MonthlyCharges` and `TotalCharges`. No value in any of the three columns falls outside its 1.5 x IQR fence, so no rows are removed.
-
-### 3. Split before any fitting
-
-The data is split 80/20 with `train_test_split(test_size=0.2, stratify=y, random_state=42)`: 5,634 rows for training and 1,409 for testing, with a churn rate of 0.2654 on both sides. Stratifying keeps that rate identical in the two sets; without it, a random split can leave the test set with noticeably more or fewer churners than the training set, and the scores become noisy.
-
-**Why the split comes before anything is fitted.** Every step after the split learns a value from the data: the median used to fill blanks, the list of categories the encoder creates, the mean and standard deviation used to scale, and the synthetic churners SMOTE adds. If those values are computed on all 7,043 rows, then the 1,409 test customers have already influenced how the model is prepared, and the test score no longer measures performance on customers the model has never seen. The score comes out too high, and there is no way to tell by how much. Computing each value on the training set only and applying it to the test set keeps the test customers out of the preparation completely. That is why the imputation, encoding, scaling and SMOTE steps all call `fit` on the training set, and only `transform` on the test set.
-
-### 4. Missing values
-
-The median `TotalCharges` of the training set, 1,398.12, fills the 11 blanks in both sets. The combined median over all 7,043 rows is a different number, and using it would be the leak described above.
-
-### 5. One-hot encoding
-
-The 15 categorical columns are encoded with `OneHotEncoder(drop="first", sparse_output=False, handle_unknown="ignore")`, fitted on the training set and applied to both sets. `drop="first"` leaves out one category per column, since the remaining dummies already imply it. `handle_unknown="ignore"` means a category the encoder never saw produces zeros instead of an error, which matters when the model meets new data. The result is 26 dummy columns; with the 4 numeric columns the feature count is 30.
-
-### 6. Scaling
-
-`StandardScaler` is fitted on the training set and applied to both sets, on the three continuous columns only: `tenure`, `MonthlyCharges` and `TotalCharges`. The dummy columns stay at 0 and 1, because scaling them would remove their "present or absent" meaning. `SeniorCitizen` is already 0/1 and is left alone.
-
-### 7. Class imbalance
-
-SMOTE is applied to the training set only, with `random_state=42`. It generates synthetic churners until the two classes are equal: 4,139 stayed and 1,495 churned become 4,139 and 4,139, 8,278 rows. The test set is not resampled, so evaluation still happens against the real 26.5% churn rate.
-
-### 8. Models
-
-Seven single models are trained on the balanced training set, then two ensembles built from the three strongest families:
+## The models
 
 | Model | Settings |
 | --- | --- |
@@ -77,9 +38,9 @@ Seven single models are trained on the balanced training set, then two ensembles
 | Gradient Boosting | defaults, `random_state=42` |
 | Support Vector Machine | RBF kernel, `C=1`, `gamma="scale"`, `probability=True` |
 | Voting | soft voting over Logistic Regression, Random Forest and Gradient Boosting |
-| Stacking | the same three models, with Logistic Regression as the meta-model and 5-fold internal cross-validation |
+| Stacking | the same three, with Logistic Regression as the meta-model and 5-fold internal cross-validation |
 
-No hyperparameter tuning was done and the final models were not cross-validated. Each one is trained once on the training set and scored once on the hold-out set, with fixed random seeds, so the numbers below are reproducible by re-running the notebook.
+No hyperparameter tuning was done and the models were not cross-validated. Each is trained once and scored once, with fixed random seeds, so the numbers are reproducible by re-running the notebook.
 
 ## Results
 
@@ -99,52 +60,45 @@ Scores on the 1,409 test customers, sorted by ROC-AUC the way the notebook sorts
 
 How to read it:
 
-- **The notebook ranks by ROC-AUC**, so soft voting comes first and the confusion matrix and classification report in the next section are for soft voting. On F1 the best model is Gradient Boosting (0.6253), and on accuracy it is Stacking (0.7786). Three different metrics, three different winners.
+- **The notebook ranks by ROC-AUC**, so soft voting comes first and the confusion matrix below is for soft voting. On F1 the best model is Gradient Boosting at 0.6253, and on accuracy it is Stacking at 0.7786. Three metrics, three winners.
 - **The top three are effectively tied.** Voting, Gradient Boosting and Logistic Regression sit within 0.006 ROC-AUC of each other, and within 0.015 of the fourth. A gap that small on 1,409 test rows is not a real difference between models.
-- **The ensembles did not earn their complexity.** Soft voting beats the best single model by 0.0019 ROC-AUC and loses to it on F1 (0.6148 against 0.6253). Stacking is worse than plain Gradient Boosting on both ROC-AUC and F1. On this dataset and this feature set, combining models added nothing.
-- **Logistic Regression is a strong baseline.** It has the second-highest recall (0.7861) with none of the ensemble machinery, which matters if catching churners is the priority.
-- **Gaussian Naive Bayes catches the most churners and is the least precise.** Recall 0.8663 means it finds 87% of them; precision 0.4314 means more than half of the customers it flags would have stayed. That is a heavy cost for a retention team.
-- **Decision Tree is the weakest model** at 0.6786 ROC-AUC, which is expected from an unpruned tree on this data.
+- **The ensembles did not earn their complexity.** Soft voting beats the best single model by 0.0019 ROC-AUC and loses to it on F1. Stacking is worse than plain Gradient Boosting on both. On this dataset and this feature set, combining models added nothing.
+- **Logistic Regression is a strong baseline.** Second-highest recall at 0.7861, with none of the ensemble machinery.
+- **Gaussian Naive Bayes catches the most churners and is the least precise.** It finds 87% of them, but more than half the customers it flags would have stayed.
+- **Decision Tree is the weakest**, at 0.6786, which is what an unpruned tree on this data does.
 
 ## Reading the confusion matrix
 
-The notebook plots a confusion matrix for soft voting, the top model by ROC-AUC. Rows are what actually happened; columns are what the model predicted.
+Rows are what actually happened, columns are what the model predicted.
 
 |  | Predicted stayed | Predicted churned |
 | --- | --- | --- |
 | **Actually stayed** (1,035) | 812 | 223 |
 | **Actually churned** (374) | 109 | 265 |
 
-- **812 true negatives**: customers who stayed and were left alone. Correct.
-- **223 false positives**: customers who would have stayed but were flagged as churn risks. The cost is a retention offer spent on someone who was not leaving.
-- **109 false negatives**: customers who churned and were not flagged. The cost is a customer lost with no attempt to keep them, which is usually the more expensive mistake.
-- **265 true positives**: churners who were flagged and could be acted on.
+- **812 true negatives**: stayed, and left alone. Correct.
+- **223 false positives**: would have stayed, flagged as a churn risk. The cost is a retention offer spent on someone who was not leaving.
+- **109 false negatives**: churned, and missed. The cost is a customer lost with no attempt to keep them, which is usually the more expensive mistake.
+- **265 true positives**: churned, and flagged in time to act.
 
-From these four numbers: the model catches 265 of the 374 customers who actually churned, a recall of 70.9%, and of the 488 customers it flags, 265 really do churn, a precision of 54.3%. Overall it gets 1,077 of 1,409 customers right, an accuracy of 76.4%. The accuracy figure looks modest next to the 73.5% a "nobody churns" rule would score, but that rule catches zero churners. This model catches 265.
+From these four numbers the model catches 265 of the 374 customers who actually churned, a recall of 70.9%, and of the 488 it flags, 265 really do churn, a precision of 54.3%. Overall it gets 1,077 of 1,409 right, an accuracy of 76.4%. That looks modest next to the 73.5% a "nobody churns" rule would score, but that rule catches zero churners. This model catches 265.
 
 ## What I would do next
 
-- **Add cross-validation with SMOTE inside each fold.** Resampling before cross-validation inflates the scores, because synthetic copies of the same customer can land in both the training and validation folds. Wrapping the sampler in an imblearn pipeline keeps it inside each fold, and would give a more reliable estimate than a single hold-out split.
-- **Tune the two strongest models.** A grid search over Gradient Boosting and Random Forest depth, learning rate and tree count is the obvious next step, and would probably move the result more than any further ensembling.
+- **Cross-validate with SMOTE inside each fold.** Resampling before cross-validation inflates the scores, because synthetic copies of the same customer can land in both the training and validation folds. An imblearn pipeline keeps the sampler inside each fold and gives a more reliable estimate than a single hold-out split.
+- **Tune the two strongest models.** A grid search over Gradient Boosting and Random Forest depth, learning rate and tree count would probably move the result more than any further ensembling.
 - **Compare SMOTE against class weights and threshold tuning.** `class_weight="balanced"` avoids synthetic data entirely, and the 0.5 decision threshold is arbitrary: at a 26.5% base rate, lowering it trades precision for recall, which is the right trade if a missed churner costs more than a wasted offer.
-- **Look at what drives the predictions.** Permutation importance or the gradient boosting feature importances would show whether contract type, tenure and payment method come out on top as expected, and whether anything surprising is doing the work.
-- **Calibrate the probabilities** with `CalibratedClassifierCV` if the output is going to be used as a risk score rather than a yes/no decision.
-- **Turn the notebook into a pipeline.** A `ColumnTransformer` plus `Pipeline` would make preprocessing and model a single object that can be saved with joblib and applied to new customers without re-running cells in order.
-- **Replace `SVC(probability=True)`**, which is deprecated in scikit-learn 1.9, with `CalibratedClassifierCV(SVC(), ensemble=False)`.
-
-## How to run
-
-1. Use Python 3.12 or newer. scikit-learn 1.10 requires it.
-2. Install the dependencies: `pip install -r requirements.txt`
-3. Download the CSV from [Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) or from [IBM's copy](https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv). The data is not in this repository; `.gitignore` keeps CSV files out.
-4. Put the CSV in the same folder as the notebook. The notebook reads it by name, `CSV_PATH = "WA_Fn-UseC_-Telco-Customer-Churn.csv"`, so nothing needs editing when the two sit together. To keep the CSV somewhere else, set `CSV_PATH` in the second code cell to its full path; on Windows use the `r"..."` prefix so the backslashes are not read as escape characters.
-5. Run all cells from the top. The cells depend on each other, since later cells use variables such as `xtrain`, `xtest` and `ytest` built earlier, so restart the kernel and run all rather than running cells out of order.
+- **Look at what drives the predictions.** Permutation importance or the Gradient Boosting feature importances would show whether contract type, tenure and payment method come out on top as expected.
+- **Calibrate the probabilities** with `CalibratedClassifierCV` if the output is used as a risk score rather than a yes/no decision.
+- **Replace `SVC(probability=True)`**, deprecated in scikit-learn 1.9, with `CalibratedClassifierCV(SVC(), ensemble=False)`.
 
 ## Files
 
 | File | Contents |
 | --- | --- |
-| `telco_churn.ipynb` | The full analysis: inspection, cleaning, split, preprocessing, balancing, nine models, evaluation |
+| `telco_churn.ipynb` | The full notebook: course data preparation, then the models, ensembles and evaluation |
 | `requirements.txt` | Pinned versions of the libraries the notebook was run with |
 | `README.md` | This file |
 | `.gitignore` | Keeps data files, virtual environments and model artefacts out of the repository |
+
+The dataset is not in this repository; `.gitignore` keeps CSV files out. Download it from [Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) or [IBM's copy](https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv) and put it next to the notebook. The notebook reads it by name, `CSV_PATH = "WA_Fn-UseC_-Telco-Customer-Churn.csv"`, so nothing needs editing when the two sit together.
