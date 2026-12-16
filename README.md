@@ -68,9 +68,15 @@ How to read it:
 - **Gaussian Naive Bayes catches the most churners and is the least precise.** It finds 87% of them, but more than half the customers it flags would have stayed.
 - **Decision Tree is the weakest**, at 0.6786, which is what an unpruned tree on this data does.
 
+![ROC curves for the four strongest models](roc-curves.png)
+
+The curves confirm what the table says: the top four models sit almost on top of each other, and none of them separates from the pack.
+
 ## Reading the confusion matrix
 
 Rows are what actually happened, columns are what the model predicted.
+
+![Confusion matrix for soft voting](confusion-matrix.png)
 
 |  | Predicted stayed | Predicted churned |
 | --- | --- | --- |
@@ -98,6 +104,8 @@ From these four numbers the model catches 265 of the 374 customers who actually 
 | File | Contents |
 | --- | --- |
 | `telco_churn.ipynb` | The full notebook: course data preparation, then the models, ensembles and evaluation |
+| `confusion-matrix.png` | The confusion matrix for soft voting, exported from the notebook |
+| `roc-curves.png` | ROC curves for the four strongest models, exported from the notebook |
 | `requirements.txt` | Pinned versions of the libraries the notebook was run with |
 | `README.md` | This file |
 | `.gitignore` | Keeps data files, virtual environments and model artefacts out of the repository |
