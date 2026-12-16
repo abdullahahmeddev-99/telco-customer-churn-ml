@@ -1,6 +1,17 @@
 # Telco Customer Churn: Predicting Which Customers Leave
 
-A classification project on the IBM Telco Customer Churn dataset. Given a customer's account and service details, the model predicts whether that customer will leave the company. The notebook takes the raw CSV through cleaning, a train/test split, preprocessing, class balancing and nine models, and reports what each model actually scored on data it never saw.
+A classification project on the IBM Telco Customer Churn dataset. Given a customer's account and service details, the model predicts whether that customer will leave the company.
+
+## What I did
+
+This project was set as coursework. The data preparation pipeline was taught in the course; **my work was everything from the modelling onward**, and that is the part this README is about.
+
+- Trained and compared **nine classifiers** on the same balanced training set: Logistic Regression, Decision Tree, K-Nearest Neighbours, Gaussian Naive Bayes, Random Forest, Gradient Boosting, an RBF Support Vector Machine, plus a soft-voting ensemble and a stacking ensemble.
+- Wrote a single evaluation function so every model is scored the same way, on accuracy, precision, recall, F1 and ROC-AUC.
+- Evaluated every model on the held-out 20% that no model had seen, and read the results properly rather than stopping at the highest accuracy: three different metrics produce three different winners, and the ensembles did not beat the best single model by anything meaningful.
+- Plotted and interpreted the confusion matrix and the ROC curves for the strongest models.
+
+Applying the course pipeline meant getting its order right, because it is easy to fit a step on the whole dataset and quietly leak the test set. Sections 1 to 7 below describe that preparation, with the reasoning for each step; section 8 onward is the modelling work.
 
 ## Dataset
 
@@ -16,7 +27,7 @@ This is binary classification with imbalanced classes. Because 73.5% of customer
 
 ## Approach
 
-The steps below follow the order of the notebook's own sections.
+The steps below follow the order of the notebook's own sections. Sections 1 to 7 are the data preparation pipeline from the course, described here so the modelling results can be read in context. Section 8 onward is my own work.
 
 ### 1. Loading and inspection
 
